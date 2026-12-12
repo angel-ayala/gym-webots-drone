@@ -129,10 +129,10 @@ class DroneController(Robot):
     def __compute_velocity(self):
         # compute disturbances velocities
         command, _ = receiver_get_json(self.action)
-        disturbances = (command['disturbances']
-                        if len(command.keys()) > 0 else [0., 0., 0., 0.])
+        attitude = (command['attitude']
+                    if len(command.keys()) > 0 else [0., 0., 0., 0.])
         # apply disturbances velocities
-        pose_disturbance = self.__compute_disturbances(disturbances)
+        pose_disturbance = self.__compute_disturbances(attitude)
         roll_d, pitch_d, yaw_d, thrust_d = pose_disturbance
 
         fl_motor = thrust_d + roll_d - pitch_d - yaw_d  # front L

@@ -106,7 +106,7 @@ Solid {
 DEF Drone Mavic2Pro {
   translation 0 0 11.437
   rotation 0 0 1 1.5708
-  controller "drone_controller"
+  controller "mavic_controller"
   bodySlot [
     Receiver {
       name "ActionReceiver"

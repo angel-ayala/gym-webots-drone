@@ -19,7 +19,7 @@ from webots_drone.utils import receiver_get_json
 
 import sys
 # Change this path to your crazyflie-firmware folder
-sys.path.append('../../../crazyflie-firmware')
+sys.path.append('/home/angel/desarrollo/crazyflie/crazyflie-firmware')
 import cffirmware
 
 
@@ -114,10 +114,10 @@ class CFController(Robot):
     def __compute_velocity(self):
         # compute disturbances velocities
         command, _ = receiver_get_json(self.action)
-        disturbances = (command['disturbances']
-                        if len(command.keys()) > 0 else [0., 0., 0., 0.])
+        velocities = (command['velocity']
+                      if len(command.keys()) > 0 else [0., 0., 0., 0.])
         # apply disturbances velocities
-        pose_disturbance = self.__compute_disturbances(disturbances)
+        pose_disturbance = self.__compute_disturbances(velocities)
         cmd_roll, cmd_pitch, cmd_yaw, cmd_thrust = pose_disturbance
         motorPower_m1 = cmd_thrust - cmd_roll + cmd_pitch + cmd_yaw
         motorPower_m2 = cmd_thrust - cmd_roll - cmd_pitch - cmd_yaw
