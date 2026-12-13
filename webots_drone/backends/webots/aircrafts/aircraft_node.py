@@ -30,10 +30,10 @@ class AircraftNode(ABC):
 
     # Default state representation
     STATE_KEYS = (
-        "orientation",
-        "angular_velocity",
-        "position",
-        "speed",
+        "imu",
+        "gyro",
+        "gps_pos",
+        "gps_vel",
     )
 
     def __init__(
@@ -74,12 +74,12 @@ class AircraftNode(ABC):
 
     def read_data(self) -> None:
         """Read and normalize one telemetry packet, if available."""
-        uav_state, emitter_info = receiver_get_json(self._receiver)
-        if not uav_state:
+        uav_data, emitter_info = receiver_get_json(self._receiver)
+        if not uav_data:
             return
 
         dist_sensors = []
-        for sensor in uav_state["dist_sensors"].values():
+        for sensor in uav_data["dist_sensors"].values():
             if sensor[2] == sensor[1] == sensor[0] == 0.0:
                 continue
             dist_sensors.append(
@@ -88,11 +88,11 @@ class AircraftNode(ABC):
                 )
             )
 
-        image_data = uav_state["image"]
-        if isinstance(image_data, str) and image_data == "NoImage":
-            image = np.zeros(self._image_shape)
+        camera_data = uav_data["camera"]
+        if isinstance(camera_data, str) and camera_data == "NoImage":
+            camera = np.zeros(self._image_shape)
         else:
-            image = decode_image(image_data)
+            camera = decode_image(camera_data)
 
         rc_position = (
             self._supervisor.getSelf().getPosition()
@@ -100,15 +100,15 @@ class AircraftNode(ABC):
             else None
         )
         self._data = {
-            "timestamp": uav_state["timestamp"],
-            "orientation": uav_state["orientation"],
-            "angular_velocity": uav_state["angular_velocity"],
-            "position": uav_state["position"],
-            "speed": uav_state["speed"],
-            "north_rad": uav_state["north"],
+            "timestamp": uav_data["timestamp"],
+            "imu": uav_data["imu"],
+            "gyro": uav_data["gyro"],
+            "gps_pos": uav_data["gps_pos"],
+            "gps_vel": uav_data["gps_vel"],
+            "north_rad": uav_data["north_rad"],
             "dist_sensors": dist_sensors,
-            "motors_vel": uav_state["motors_vel"],
-            "image": image,
+            "motors_vel": uav_data["motors_vel"],
+            "camera": camera,
             "emitter": emitter_info,
             "rc_position": rc_position,
         }

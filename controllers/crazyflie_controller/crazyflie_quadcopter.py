@@ -90,12 +90,12 @@ class CFQuadcopter:
 
     def get_odometry(self):
         """Get the drone's current acceleration, angles and position."""
-        orientation = self.imu.getRollPitchYaw()
-        angular_velocity = self.gyro.getValues()
-        position = self.gps.getValues()
-        speed = self.gps.getSpeedVector()
+        imu = self.imu.getRollPitchYaw()
+        gyro = self.gyro.getValues()
+        gps_pos = self.gps.getValues()
+        gps_vel = self.gps.getSpeedVector()
 
-        return orientation, angular_velocity, position, speed
+        return imu, gyro, gps_pos, gps_vel
 
     def get_image(self):
         """Get the Camera node image with size and channels.

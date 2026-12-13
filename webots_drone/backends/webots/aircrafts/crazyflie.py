@@ -24,9 +24,6 @@ class Crazyflie(AircraftNode):
     # Aircraft geometry
     AIRCRAFT_SIZE = np.array([0.03, 0.05])
 
-    # Navigation configuration
-    ALT_LIMITS = (0.25, 2.25)
-
     # Default state representation
     STATE_KEYS = (
         "orientation",
@@ -42,11 +39,15 @@ class Crazyflie(AircraftNode):
 
         velocity = [0.0, 0.0, 0.0, self.ACTION_LIMITS[1][3]]
         drone_altitude = 0.0
+        current_height = lambda : self.get_data()['gps_pos'][2]
 
+        # send action commands
         while drone_altitude < height:
             self.send_action(velocity)
             drone_altitude += (
                 velocity[3] * self._timestep / 1000.0
             )
 
-        self.send_action([0.0, 0.0, 0.0, 0.0])
+        # wait for altitude
+        while current_height() < height:
+            self.send_action([0.0, 0.0, 0.0, 0.0])

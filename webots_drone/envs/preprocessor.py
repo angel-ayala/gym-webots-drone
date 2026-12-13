@@ -5,7 +5,7 @@ Created on Thu Jan 25 22:17:26 2024
 
 @author: Angel Ayala
 """
-
+from typing import Sequence
 import cv2
 import numpy as np
 import gymnasium as gym
@@ -15,7 +15,7 @@ from sklearn.preprocessing import MinMaxScaler
 from webots_drone.stack import ObservationStack
 
 
-UAV_DATA = ['imu', 'gyro', 'gps', 'gps_vel', 'north', 'dist_sensors',
+UAV_DATA = ['imu', 'gyro', 'gps_pos', 'gps_vel', 'north_rad', 'dist_sensors',
             'motors', 'target_sensors']
 
 
@@ -27,10 +27,10 @@ def seconds2steps(seconds, frame_skip, step_time):
 def info2state(info):
     vector_state = np.zeros((12, ), dtype=np.float32)
     if info is not None:
-        vector_state[:3] = info['position']  # world coordinates
-        vector_state[3:6] = info['orientation']  # euler angles
-        vector_state[6:9] = info['speed']
-        vector_state[9:12] = info['angular_velocity']
+        vector_state[:3] = info['gps_pos']  # gps coordinates
+        vector_state[3:6] = info['imu']  # euler angles
+        vector_state[6:9] = info['gps_vel']
+        vector_state[9:12] = info['gyro']
     return vector_state
 
 
@@ -68,6 +68,23 @@ def crop_from_center(img):
     return result
 
 
+class CoordinateFrame:
+    """Convert positions between world and local coordinates."""
+
+    def __init__(self, xy_offset: Sequence[float]) -> None:
+        self.xy_offset = np.asarray(xy_offset, dtype=float)
+
+    def to_local(self, position: Sequence[float]) -> np.ndarray:
+        position = np.asarray(position, dtype=float).copy()
+        position[:2] -= self.xy_offset
+        return position
+
+    def to_world(self, position: Sequence[float]) -> np.ndarray:
+        position = np.asarray(position, dtype=float).copy()
+        position[:2] += self.xy_offset
+        return position
+
+
 class CustomVectorObservation(gym.Wrapper):
     def __init__(self, env: gym.Env, uav_data=UAV_DATA,
                  target_dist=False, target_pos=False, target_dim=False,
@@ -87,7 +104,7 @@ class CustomVectorObservation(gym.Wrapper):
             obs_elems += 3
             obs_high_limits.extend(avel_range)
             obs_low_limits.extend([-v for v in avel_range])
-        if 'gps' in uav_data:
+        if 'gps_pos' in uav_data:
             obs_elems += 3
             obs_high_limits.extend(self.env.unwrapped.flight_area[1])
             obs_low_limits.extend(self.env.unwrapped.flight_area[0])
@@ -95,7 +112,7 @@ class CustomVectorObservation(gym.Wrapper):
             obs_elems += 3
             obs_high_limits.extend(speed_range)
             obs_low_limits.extend([-v for v in speed_range])
-        if 'north' in uav_data:
+        if 'north_rad' in uav_data:
             obs_elems += 1
             obs_high_limits.append(angles_range[2])
             obs_low_limits.append(-angles_range[2])
@@ -153,20 +170,20 @@ class CustomVectorObservation(gym.Wrapper):
     def observation(self, info, action, norm_obs=False):
         new_obs = []
         if 'imu' in self.uav_data:
-            new_obs.extend(info['orientation'])
+            new_obs.extend(info['imu'])
         if 'gyro' in self.uav_data:
-            new_obs.extend(info['angular_velocity'])
-        if 'gps' in self.uav_data:
-            new_obs.extend(info['position'])
+            new_obs.extend(info['gyro'])
+        if 'gps_pos' in self.uav_data:
+            new_obs.extend(info['gps_pos'])
         if 'gps_vel' in self.uav_data:
-            new_obs.extend(info['speed'])
-        if 'north' in self.uav_data:
+            new_obs.extend(info['gps_vel'])
+        if 'north_rad' in self.uav_data:
             new_obs.append(info['north_rad'])
         if 'dist_sensors' in self.uav_data:
             new_obs.extend(info['dist_sensors'])
         if 'target_sensors' in self.uav_data:
             new_obs.extend(self.env.unwrapped.vtarget.get_sensor_readings(
-                info['position'], info['north_rad']))
+                info['gps_pos'], info['north_rad']))
         if 'motors' in self.uav_data:
             new_obs.extend(info['motors_vel'])
 
@@ -176,7 +193,7 @@ class CustomVectorObservation(gym.Wrapper):
             new_obs.extend(self.env.unwrapped.vtarget.dimension)
         if self.target_dist:
             new_obs.extend(np.subtract(
-                self.env.unwrapped.vtarget.position, info['position']))
+                self.env.unwrapped.vtarget.position, info['gps_pos']))
         # append action t-1
         if self.add_action:
             if len(self.env.action_space.shape) > 0:

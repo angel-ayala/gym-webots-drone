@@ -16,7 +16,7 @@ from webots_drone.reward import compute_vector_reward
 from webots_drone.reward import compute_visual_reward
 from webots_drone.utils import compute_distance
 from webots_drone.utils import check_collision
-from webots_drone.utils import check_flight_area
+from webots_drone.utils import check_flight_limits
 from webots_drone.utils import check_flipped
 from webots_drone.utils import check_near_object
 from webots_drone.utils import check_same_position
@@ -26,6 +26,7 @@ from webots_drone.utils import constrained_action
 from .preprocessor import seconds2steps
 from .preprocessor import info2image
 from .preprocessor import info2state
+from .preprocessor import CoordinateFrame
 
 
 class MavicEnvContinuous(gym.Env):
@@ -40,10 +41,13 @@ class MavicEnvContinuous(gym.Env):
                  frame_skip=125,  # 1 sec
                  goal_threshold=5.,
                  init_altitude=25.,
-                 altitude_limits=[11, 75],
                  target_pos=2,
                  target_dim=[7., 3.5],
-                 is_pixels=True):
+                 is_pixels=True,
+                 flight_limits: list[list[float]] = [
+                     [-50, -50, 11],  # lower limits
+                     [50, 50, 75]  # higher limits
+                 ]):
 
         self.init_sim()
         # Action space, the angles and altitud
@@ -71,9 +75,9 @@ class MavicEnvContinuous(gym.Env):
         # runtime vars
         self.init_runtime_vars()
         self._max_episode_steps = seconds2steps(time_limit_seconds, 1,
-                                                self.sim.timestep)
+                                                self.backend.timestep)
         self._max_no_action_steps = seconds2steps(max_no_action_seconds, 1,
-                                                  self.sim.timestep)
+                                                  self.backend.timestep)
         self.set_reaction_intervals(frame_skip)
 
         self._goal_threshold = goal_threshold
@@ -81,29 +85,34 @@ class MavicEnvContinuous(gym.Env):
         self._target_dim = target_dim
         self.init_altitude = init_altitude
         self.viewer = None
-        # flight_area and target discrete position
-        self.flight_area = self.sim.get_flight_area(altitude_limits)
-        self.sample_quadrants = list()
-        self.max_distance = compute_distance(*self.flight_area)
+        # flight_limits and target discrete position
+        self.flight_limits = np.asarray(flight_limits, dtype=float)
+        self.xy_offset = self.flight_limits[:, :2].mean(axis=0).round(2)
+        self.coordinate_frame = CoordinateFrame(self.xy_offset)
+        self.flight_limits[:, :2] -= self.xy_offset
+        self.sample_quadrants = []
+        self.max_distance = compute_distance(*self.flight_limits)
 
         # VirtualTarget and possible positions
         self.vtarget = self.create_target(target_dim)
         self.quadrants = self.create_quadrants()
 
     def init_sim(self):
-        from webots_drone import WebotsSimulation
+        from webots_drone.backends.webots import WebotsBackend
+        from webots_drone.backends.webots import AircraftType
         # Simulation controller
-        logger.info('Checking Webots connection...')
-        self.sim = WebotsSimulation()
-        logger.info('Connected to Webots')
+        logger.info("Checking Webots connection...")
+        self.backend = WebotsBackend()
+        self.aircraft = self.backend.instance_aircraft(AircraftType.MAVIC)
+        logger.info("Connected to Webot's Mavic 2 Pro")
 
     def create_quadrants(self):
-        altitude = np.clip(self.vtarget.dimension[0] * 5, *self.flight_area[:, -1]) * 2
+        altitude = np.clip(self.vtarget.dimension[0] * 5, *self.flight_limits[:, -1]) * 2
         quadrants = np.array(
-            [(self.flight_area[0][0], self.flight_area[1][1], altitude),
-             (self.flight_area[1][0], self.flight_area[1][1], altitude),
-             (self.flight_area[1][0], self.flight_area[0][1], altitude),
-             (self.flight_area[0][0], self.flight_area[0][1], altitude)])
+            [(self.flight_limits[0][0], self.flight_limits[1][1], altitude),
+             (self.flight_limits[1][0], self.flight_limits[1][1], altitude),
+             (self.flight_limits[1][0], self.flight_limits[0][1], altitude),
+             (self.flight_limits[0][0], self.flight_limits[0][1], altitude)])
         quadrants /= 2.
         quadrants = np.round(quadrants, 2)
         return quadrants
@@ -113,13 +122,13 @@ class MavicEnvContinuous(gym.Env):
 
     def create_target(self, dimension=None):
         # virtualTarget
-        from webots_drone.target import VirtualTarget
-        return VirtualTarget(dimension=dimension,
-                             webots_node=self.sim.target_node)
+        return self.backend.instance_target(
+            dimension=dimension
+        )
 
     @property
     def action_limits(self):
-        return self.sim.get_control_ranges()
+        return np.array(self.aircraft.ACTION_LIMITS)
 
     # def norm_reward(self, reward):
     #     reward = min_max_norm(reward - 1e-8,  # avoids zero values
@@ -147,7 +156,7 @@ class MavicEnvContinuous(gym.Env):
         # 2**31. Taken from atari_env.py
         # seed2 = seeding.hash_seed(seed1 + 1) % 2**31
         seed2 = (seed1 + 1) % 2**31
-        self.sim.seed(seed2)
+        self.backend.seed(seed2)
         self.vtarget.seed(seed)
         return [seed1, seed2]
 
@@ -161,21 +170,27 @@ class MavicEnvContinuous(gym.Env):
         return copy.deepcopy(self.quadrants[quadrant])
 
     def set_target(self, position=None, dimension=None):
-        # update position
+        """Set target position and dimensions."""
+
         tpos = self._target_pos if position is None else position
-        if isinstance(tpos, (int, np.integer, type(None))):
+
+        if isinstance(tpos, (int, np.integer)) or tpos is None:
             tpos = self.get_target_quadrant(tpos)
 
-        # ensure fire position inside the flight_area
-        tpos[0] = np.clip(tpos[0], *self.flight_area[:, 0])
-        tpos[1] = np.clip(tpos[1], *self.flight_area[:, 1])
-        tpos[2] = np.clip(tpos[2], *self.flight_area[:, 2])
+        local_position = np.asarray(tpos, dtype=float).copy()
+        local_position = np.clip(
+            local_position,
+            self.flight_limits[0],
+            self.flight_limits[1],
+        )
 
-        self.vtarget.set_position(tpos)
+        world_position = local_position.copy()
+        world_position[:2] += self.xy_offset
 
-        # update dimension
         tdim = self._target_dim if dimension is None else dimension
         self.vtarget.set_dimension(*tdim)
+        self.vtarget.set_position(world_position)
+
         logger.info(str(self.vtarget))
 
     def get_observation_2d(self, state_data, norm=False):
@@ -186,9 +201,19 @@ class MavicEnvContinuous(gym.Env):
 
     def get_state(self):
         """Process the environment to get a state."""
-        state_data = self.sim.get_data()
-        state_data['target_position'] = self.vtarget.position
-        state_data['target_dim'] = self.vtarget.dimension
+        state_data = self.aircraft.get_data()
+
+        state_data["position_world"] = self.aircraft.position
+        state_data["position_local"] = self.coordinate_frame.to_local(
+            state_data["position_world"]
+        )
+
+        state_data["target_position_world"] = self.vtarget.position.copy()
+        state_data["target_position_local"] = self.coordinate_frame.to_local(
+            state_data["target_position_world"]
+        )
+
+        state_data["target_dim"] = self.vtarget.dimension
 
         if self.is_pixels:
             state = self.get_observation_2d(state_data)
@@ -210,7 +235,7 @@ class MavicEnvContinuous(gym.Env):
 
     def update_no_action_counter(self, info, step_length, pos_thr=0.003):
         same_pos = check_same_position(
-            self.last_info['position'], info['position'], thr=pos_thr)
+            self.last_info['position_world'], info['position_world'], thr=pos_thr)
         if same_pos and not self._zone_flags[1]:
             self._no_action_steps += step_length
             logger.debug(f"[{info['timestamp']}] SamePosition {self._no_action_steps:02d} times")
@@ -233,7 +258,7 @@ class MavicEnvContinuous(gym.Env):
         return self._risk_zone_steps > 1
 
     def update_out_area_counter(self, info):
-        if any(check_flight_area(info['position'], self.flight_area)):
+        if any(check_flight_limits(info['position_local'], self.flight_limits)):
             self._out_area_steps += 1
             logger.debug(f"[{info['timestamp']}] OutFlightArea {self._out_area_steps:02d} times")
         else:
@@ -251,11 +276,11 @@ class MavicEnvContinuous(gym.Env):
             info['final'] = 'NoAction'
             is_final = True
         # is_flipped
-        elif check_flipped(info["orientation"], info["dist_sensors"]):
+        elif check_flipped(info["imu"], info["dist_sensors"]):
             logger.info(f"[{info['timestamp']}] Final state, Flipped")
             info['final'] = 'Flipped'
             is_final = True
-        elif self.vtarget.get_distance(info['position']) > self.max_distance:
+        elif self.vtarget.get_distance(info['position_world']) > self.max_distance:
             logger.info(f"[{info['timestamp']}] Final state, MaxDistance")
             info['final'] = 'MaxDistance'
             is_final = True
@@ -340,10 +365,10 @@ class MavicEnvContinuous(gym.Env):
 
         # capture essential info
         if len(self.last_info.keys()) == 0:
-            uav_pos_t = info['position']  # pos_t
+            uav_pos_t = info['position_world']  # pos_t
         else:
-            uav_pos_t = self.last_info['position']  # pos_t
-        uav_pos_t1 = info['position']  # pos_t+1
+            uav_pos_t = self.last_info['position_world']  # pos_t
+        uav_pos_t1 = info['position_world']  # pos_t+1
         uav_ori_t1 = info['north_rad']  # orientation_t+1
         delta_time = round(info['timestamp'] - self.last_info['timestamp'], 6)
 
@@ -374,16 +399,16 @@ class MavicEnvContinuous(gym.Env):
         return self._episode_steps >= self._max_episode_steps
 
     def constraint_action(self, action, info):
-        return constrained_action(action, info['position'], info['north_rad'],
-                                  self.flight_area)
+        return constrained_action(action, info['position_local'], info['north_rad'],
+                                  self.flight_limits)
 
     def perform_action(self, action):
         # perform constrained action
         c_action = self.constraint_action(action, self.last_info)
-        self.sim.send_action(c_action)
+        self.aircraft.send_action(c_action)
         # read new state
         observation, info = self.get_state()
-        self._zone_flags = self.check_zones(info['position'])
+        self._zone_flags = self.check_zones(info['position_world'])
         # terminal states
         self._end = self.__is_final_state(info)
 
@@ -391,18 +416,20 @@ class MavicEnvContinuous(gym.Env):
 
     def lift_uav(self):
         _, info = self.get_state()
-        logger.debug(f"[{info['timestamp']}] Drone's taking off...")
-        self.sim.take_off(self.init_altitude)
+        position = info['position_world']
+        logger.debug(f"[{info['timestamp']}] Drone's taking off... alt: {self.init_altitude} {position}")
+        self.aircraft.take_off(self.init_altitude)
         _, info = self.get_state()
-        logger.debug(f"[{info['timestamp']}] Drone ready!")
+        position = info['position_world']
+        logger.debug(f"[{info['timestamp']}] Drone ready! {position}")
 
     def reset(self, seed=None, target_pos=None, target_dim=None, **kwargs):
         """Reset episode in the Webots simulation."""
         # restart simulation
         self.seed(seed)
-        self.sim.reset()
-        self.sim.play_fast()
-        self.sim.sync()
+        self.backend.reset()
+        self.backend.play()
+        self.backend.sync()
         self.set_target(position=target_pos, dimension=target_dim)
         self.lift_uav()
         self.init_runtime_vars()
@@ -457,15 +484,15 @@ class MavicEnvContinuous(gym.Env):
     def render(self, mode='human'):
         """Render the environment from Webots simulation."""
         if mode == 'rgb_array':
-            return self.last_info['image']
+            return self.last_info['camera']
 
         elif mode == 'human':
             if self.viewer is None:
                 from gym.envs.classic_control import rendering
                 self.viewer = rendering.SimpleImageViewer()
 
-            if 'image' in self.last_info.keys():
-                self.viewer.imshow(self.last_info['image'])
+            if 'camera' in self.last_info.keys():
+                self.viewer.imshow(self.last_info['camera'])
 
             return self.viewer.isopen
 

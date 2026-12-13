@@ -14,7 +14,7 @@ import time
 from webots_drone.envs.preprocessor import info2state
 from webots_drone.envs.drone_discrete import MavicEnvDiscrete
 from webots_drone.utils import compute_risk_distance
-from webots_drone.target import VirtualTarget
+from webots_drone.backends.webots import LocationTargetNode
 
 
 class SetEpisode:
@@ -226,9 +226,10 @@ class StoreStepData:
         state = info2state(info).tolist()
         row = list()
         row.extend([self._phase, self._ep, self._iteration])  # epdata
-        row.append(info['timestamp'])  # action
+        row.append(info['timestamp'])
         row.extend(self.last_state)  # state
         # action
+        print('data_action', sample[1])
         if isinstance(sample[1], (list, tuple)) or (
                 isinstance(sample[1], np.ndarray) and len(sample[1].shape) > 0):
             action_str = ','.join(map(str, sample[1]))
@@ -249,7 +250,7 @@ class StoreStepData:
         for nid in range(self.n_sensors):
             row.append(info['dist_sensors'][nid])
 
-        row.extend(info['target_position'])
+        row.extend(info['target_position_world'])
         row.extend(info['target_dim'])
 
         if self.extra_info:
@@ -276,7 +277,10 @@ class ExperimentData:
             experiment_path = Path(experiment_path)
         self.experiment_path = experiment_path
         # print('Loading experiment path:', self.experiment_path)
-        self.history_df = pd.read_csv(self.experiment_path / csv_name)
+        if csv_name:
+            self.history_df = pd.read_csv(self.experiment_path / csv_name)
+        else:
+            self.history_df = None
         self.exp_args = read_args(self.experiment_path / exp_args)
         self.load_env_data()
         # append evaluation results
@@ -294,6 +298,13 @@ class ExperimentData:
         env_params = read_args(data_path)
         self.exp_args['target_quadrants'] = eval(env_params['target_quadrants'])
         self.exp_args['flight_area'] = eval(env_params['flight_area'])
+        ac = env_params.get('action_limits', None)
+        if ac:
+            self.exp_args['action_limits'] = eval(ac)
+    
+    @property
+    def action_limits(self):
+        return np.asarray(self.exp_args["action_limits"])
 
     @property
     def quadrants(self):
@@ -318,7 +329,10 @@ class ExperimentData:
         if eval_df is not None:
             eval_df['ep'] -= 1
             eval_df = eval_df.sort_values(['ep', 'iteration', 'timestamp'])
-            self.history_df = pd.concat((self.history_df, eval_df))
+            if self.history_df is not None:
+                self.history_df = pd.concat((self.history_df, eval_df))
+            else:
+                self.history_df = eval_df.copy()
             self.history_df = self.history_df.reset_index(drop=True)
 
     def get_reward_curve(self, phase='eval', by_quadrant=False):
@@ -398,7 +412,7 @@ class ExperimentData:
 
         for i, (idx, row) in enumerate(filtered_df.iterrows()):
             if isinstance(row[action_col], int):
-                actions_data[i] = MavicEnvDiscrete.discrete2continuous(
+                actions_data[i] = MavicEnvDiscrete.discrete2continuous(self,
                     row[action_col])
             elif isinstance(row[action_col], str):
                 numbers = row[action_col].split()
@@ -530,7 +544,7 @@ class ExperimentData:
             trj_summ[i, 0] = trj_data['success']
             trj_summ[i, 1] = trj_data['length']
             short_dist = np.linalg.norm(trj_data['target_pos'] - trj_data['initial_pos'])
-            target = VirtualTarget(trj_data['target_dim'])
+            target = LocationTargetNode(dimension=trj_data['target_dim'])
             target.set_position(trj_data['target_pos'])
             trj_summ[i, 2] = short_dist - self.get_goal_distance(target)
             trj_summ[i, 3] = trj_data['target_dists'][-1] - self.get_goal_distance(target)

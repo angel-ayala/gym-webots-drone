@@ -10,10 +10,9 @@ from gymnasium.envs.registration import register
 
 # Simulated environment requires of Webots' environment variables
 if "WEBOTS_HOME" in os.environ:
-    from .webots_simulation import WebotsSimulation
-    from .cf_simulation import CFSimulation
+    from .backends.webots import WebotsBackend
 
-    __all__ = ['WebotsSimulation', 'CFSimulation']
+    __all__ = ['WebotsBackend']
 
 
 __version__ = "2.1.0"

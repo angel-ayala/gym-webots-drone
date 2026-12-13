@@ -39,23 +39,20 @@ class MavicEnvDiscrete(MavicEnvContinuous):
             target_dim=target_dim,
             is_pixels=is_pixels)
 
-        # Action space discretized, roll, pitch, and yaw only
-        control_limits = self.action_limits.copy()
-        self._limits = np.hstack((control_limits[1, :3],
-                                  control_limits[0, :3][::-1]))
-        # add 1 for no action
-        self.action_space = spaces.Discrete(n=self._limits.shape[-1] + 1)
+        # Action space discretized + no action
+        control_limits = np.hstack((self.action_limits[1],
+                                self.action_limits[0][::-1]))
+        self.action_space = spaces.Discrete(n=control_limits.shape[-1] + 1)
 
     def discrete2continuous(self, action):
         if action == 0:  # no action
             return self.action_limits[1] * 0.
         else:
-            limits = self.action_limits[:, :3]
+            limits = self.action_limits.copy()
             mask = np.eye(limits.shape[-1])
             action_map = [limits[a % 2 - 1] * mask[a // 2]
                           for a in range(np.multiply(*limits.shape))]
-            # get action and append altitude
-            decoded = np.hstack((action_map[action - 1], [0]))
+            decoded = action_map[action - 1]
             return decoded
 
     def step(self, action):

@@ -9,14 +9,16 @@ import numpy as np
 from controller import Robot
 from simple_pid import PID
 
-from drone import Drone
+from mavic_quadcopter import MavicQuadcopter
+from webots_drone.utils import angle_90deg_offset
+from webots_drone.utils import angle_inverse
 from webots_drone.utils import encode_image
 from webots_drone.utils import receiver_get_json
 from webots_drone.utils import emitter_send_json
 
 
 # Drone Robot
-class DroneController(Robot):
+class MavicController(Robot):
     """DroneController is the main class to manage the drone's action.
 
     This class manage the Emitter and Receiver nodes to send and get the states
@@ -25,13 +27,13 @@ class DroneController(Robot):
     """
 
     def __init__(self):
-        super(DroneController, self).__init__()
+        super(MavicController, self).__init__()
         # local variables
         self.timestep = int(self.getBasicTimeStep())
 
         # Initialize Flight Control
         print('Initializing Drone Control...', end=' ')
-        self.__drone = Drone(self)
+        self.__drone = MavicQuadcopter(self)
         self.__time_delta = self.timestep / 1000
         self.__motor_controllers(self.__time_delta)
 
@@ -144,24 +146,27 @@ class DroneController(Robot):
 
     def __send_state(self):
         # get current state
-        uav_orientation, uav_angular_velocity,\
-            uav_position, uav_speed, uav_north_rad =\
-            self.__drone.get_odometry()
-        uav_distance_sensors = self.__drone.get_dist_sensors()
-        uav_image = self.__drone.get_image()
+        imu, gyro, gps_pos, gps_vel, north_rad = self.__drone.get_odometry()
+        dist_sensors = self.__drone.get_dist_sensors()
+        camera = self.__drone.get_image()
 
+        # Compass from yaw angle in ENU reference system
+        north_rad = angle_inverse(angle_90deg_offset(north_rad))
+
+        # read motors current velocity
         motors_vel = [m.getVelocity() for m in self.__drone.motors]
+
         # encode data
         msg_data = dict(timestamp=np.round(self.getTime(), 3),
-                        orientation=uav_orientation,
-                        angular_velocity=uav_angular_velocity,
-                        position=uav_position,
-                        speed=uav_speed,
-                        north=uav_north_rad,
-                        dist_sensors=uav_distance_sensors,
+                        imu=imu,
+                        gyro=gyro,
+                        gps_pos=gps_pos,
+                        gps_vel=gps_vel,
+                        north_rad=north_rad,
+                        dist_sensors=dist_sensors,
                         motors_vel=motors_vel)
-        enc_img = "NoImage" if uav_image is None else encode_image(uav_image)
-        msg_data['image'] = enc_img
+        enc_img = "NoImage" if camera is None else encode_image(camera)
+        msg_data['camera'] = enc_img
         # send data
         emitter_send_json(self.state, msg_data)
 
@@ -189,6 +194,6 @@ class DroneController(Robot):
 
 if __name__ == '__main__':
     # run controller
-    controller = DroneController()
+    controller = MavicController()
     controller.run()
     del controller

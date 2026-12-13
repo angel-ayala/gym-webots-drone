@@ -29,9 +29,6 @@ class Mavic(AircraftNode):
     # Aircraft geometry
     AIRCRAFT_SIZE = np.array([0.15, 0.3])
 
-    # Navigation configuration
-    ALT_LIMITS = (11.0, 75.0)
-
     # Default state representation
     STATE_KEYS = (
         "orientation",
@@ -47,10 +44,10 @@ class Mavic(AircraftNode):
 
         lift_action = [0.0, 0.0, 0.0, self.ACTION_LIMITS[1][3]]
 
-        current_height = self.get_state()["position"][2]
-        minimum_height = current_height + 1.0
+        current_height = lambda : self.get_data()['gps_pos'][2]
+        minimum_height = current_height() + 1.0
 
-        while self.get_state()["position"][2] < minimum_height:
+        while current_height() < minimum_height:
             self.send_action(lift_action)
 
         # hack: change vertical position to reduce take off waiting
@@ -58,5 +55,7 @@ class Mavic(AircraftNode):
         tpos[2] = height - 0.1
         self.position = tpos.tolist()
 
-        while self.get_state()["position"][2] < height:
+        while current_height() < height:
             self.send_action(lift_action)
+
+        self.send_action([0.0, 0.0, 0.0, 0.0])

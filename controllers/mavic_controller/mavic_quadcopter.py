@@ -10,7 +10,7 @@ import numpy as np
 from webots_drone.utils import bytes2image
 
 
-class Drone:
+class MavicQuadcopter:
     """The Drone class manage each sensor and actuators of the drone.
 
     It is developed for the Mavic 2 Pro drone, it consists of GPS, IMU, Gyro,
@@ -127,14 +127,14 @@ class Drone:
 
     def get_odometry(self):
         """Get the drone's current acceleration, angles and position."""
-        orientation = self.imu.getRollPitchYaw()
-        angular_velocity = self.gyro.getValues()
-        position = self.gps.getValues()
-        speed = self.gps.getSpeedVector()
+        imu = self.imu.getRollPitchYaw()
+        gyro = self.gyro.getValues()
+        gps_pos = self.gps.getValues()
+        gps_vel = self.gps.getSpeedVector()
         compass = self.compass.getValues()
         north_rad = np.arctan2(compass[1], compass[0])
 
-        return orientation, angular_velocity, position, speed, north_rad
+        return imu, gyro, gps_pos, gps_vel, north_rad
 
     def get_image(self):
         """Get the Camera node image with size and channels.

@@ -3,8 +3,8 @@ import argparse
 from datetime import datetime
 from pathlib import Path
 
-from webots_drone.backends.webots.backend import WebotsBackend
-from webots_drone.backends.webots.aircrafts import AircraftNode, AircraftType
+from webots_drone.backends.webots import WebotsBackend
+from webots_drone.backends.webots import AircraftNode, AircraftType
 
 
 def print_control_keys():
@@ -152,10 +152,9 @@ def run_manual_test(
             break
 
         aircraft.send_action(action)
-        print('action', action)
 
         if show and state is not None:
-            cv2.imshow("Aircraft live view", state["image"])
+            cv2.imshow("Aircraft live view", state["camera"])
             cv2.waitKey(1)
 
         if take_shot and state is not None:
@@ -163,7 +162,7 @@ def run_manual_test(
             timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
             cv2.imwrite(
                 f"photos/picture_{timestamp}.png",
-                state["image"],
+                state["camera"],
             )
 
     if show:

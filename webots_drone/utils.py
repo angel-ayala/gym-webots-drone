@@ -97,17 +97,17 @@ def decode_image(raw_image):
     return array_image
 
 
-def check_flight_area(uav_pos, flight_area):
+def check_flight_limits(uav_pos, flight_limits):
     """Check if the uav_pos is outside the flight_area for ENU system."""
     # X axis check
-    east = uav_pos[0] > flight_area[1][0]
-    west = uav_pos[0] < flight_area[0][0]
+    east = uav_pos[0] > flight_limits[1][0]
+    west = uav_pos[0] < flight_limits[0][0]
     # Y axis check
-    north = uav_pos[1] > flight_area[1][1]
-    south = uav_pos[1] < flight_area[0][1]
+    north = uav_pos[1] > flight_limits[1][1]
+    south = uav_pos[1] < flight_limits[0][1]
     # Z axis check
-    up = uav_pos[2] > flight_area[1][2]
-    down = uav_pos[2] < flight_area[0][2]
+    up = uav_pos[2] > flight_limits[1][2]
+    down = uav_pos[2] < flight_limits[0][2]
     return [north, south, east, west, up, down]
 
 
@@ -251,7 +251,7 @@ def constrained_action(action, position, north_rad, flight_area, is_vel=False):
         roll_angle, pitch_angle, yaw_angle, altitude = action
 
     # check area limits
-    out_area = check_flight_area(position, flight_area)
+    out_area = check_flight_limits(position, flight_area)
 
     # essential flags
     is_north = np.pi / 2. > north_rad > -np.pi / 2.  # north

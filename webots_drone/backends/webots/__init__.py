@@ -1,6 +1,6 @@
 """Webots backend implementation."""
 from .backend import WebotsBackend
-from .aircrafts.aircraft_node import AircraftNode
-from .target_node import LocationTargetNode
+from .aircrafts import AircraftNode, AircraftType
+from .targets.location_target_node import LocationTargetNode
 
-__all__ = ["WebotsBackend", "AircraftNode", "LocationTargetNode"]
+__all__ = ["WebotsBackend", "AircraftNode", "AircraftType", "LocationTargetNode"]

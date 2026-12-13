@@ -52,11 +52,14 @@ class CFController(Robot):
     def __motors_controller(self):
         # Initialize Firmware PID controller
         cffirmware.controllerPidInit()
-        self.fix_height = 0.0
+        self.fix_height = None
 
     def __compute_disturbances(self, disturbances):
         # current state
         orientation, ang_velocity, position, speed = self.__drone.get_odometry()
+
+        if self.fix_height is None:
+            self.fix_height = position[2]
 
         # firmware estimations update
         # TODO replace these with a EKF python binding
@@ -128,29 +131,28 @@ class CFController(Robot):
 
     def __send_state(self):
         # get current state
-        uav_orientation, uav_angular_velocity, \
-            uav_position, uav_speed = self.__drone.get_odometry()
-        uav_north_rad = uav_orientation[2]
-        uav_distance_sensors = self.__drone.get_dist_sensors()
-        uav_image = self.__drone.get_image()
+        imu, gyro, gps_pos, gps_vel = self.__drone.get_odometry()
+        north_rad = imu[2]
+        dist_sensors = self.__drone.get_dist_sensors()
+        camera = self.__drone.get_image()
 
         # Compass from yaw angle in ENU reference system
-        uav_north_rad = angle_inverse(angle_90deg_offset(uav_north_rad))
+        north_rad = angle_inverse(angle_90deg_offset(north_rad))
 
         # read motors current velocity
         motors_vel = [m.getVelocity() for m in self.__drone.motors]
 
         # encode data
         msg_data = dict(timestamp=np.round(self.getTime(), 3),
-                        orientation=uav_orientation,
-                        angular_velocity=uav_angular_velocity,
-                        position=uav_position,
-                        speed=uav_speed,
-                        north=uav_north_rad,
-                        dist_sensors=uav_distance_sensors,
+                        imu=imu,
+                        gyro=gyro,
+                        gps_pos=gps_pos,
+                        gps_vel=gps_vel,
+                        north_rad=north_rad,
+                        dist_sensors=dist_sensors,
                         motors_vel=motors_vel)
-        enc_img = "NoImage" if uav_image is None else encode_image(uav_image)
-        msg_data['image'] = enc_img
+        enc_img = "NoImage" if camera is None else encode_image(camera)
+        msg_data['camera'] = enc_img
         # send data
         emitter_send_json(self.state, msg_data)
 

@@ -7,7 +7,7 @@ import traceback
 import numpy as np
 
 from webots_drone.backends.base import BackendBase
-from .target_node import LocationTargetNode
+from .targets.location_target_node import LocationTargetNode
 from .aircrafts import  AircraftFactory, AircraftNode, AircraftType
 
 
@@ -101,29 +101,13 @@ class WebotsBackend(Supervisor, BackendBase):
         ]
         return np.asarray(points)
 
-    def get_flight_area(self) -> np.ndarray:
-        area_size = self._get_def_node("FlightArea").getField(
-            "size"
-        ).getSFVec2f()
-
-        half_size = [value / 2.0 for value in area_size]
-
-        bounds = [
-            [-value for value in half_size]
-            + [float(self._aircraft.ALT_LIMITS[0])],
-            half_size
-            + [float(self._aircraft.ALT_LIMITS[1])],
-        ]
-
-        return np.asarray(bounds, dtype=float)
-
     def instance_aircraft(
         self,
         aircraft_type: AircraftType,
         *,
         def_name: Optional[str] = None,
         **kwargs: Any
-    ) -> Any:
+    ) -> AircraftNode:
         """Create a vehicle with its Webots node adapter injected."""
         if self._aircraft is not None:
             raise RuntimeError("This backend already has an aircraft instance.")
@@ -146,33 +130,18 @@ class WebotsBackend(Supervisor, BackendBase):
 
     def instance_target(
         self,
-        target_class: Type[Any],
         *,
         def_name: Optional[str] = None,
-        **kwargs: Any
-    ) -> Any:
-        """Create a target with its Webots node adapter injected."""
+        **kwargs: Any,
+    ) -> LocationTargetNode:
         if self._target_node is not None:
-            raise RuntimeError("This backend already has a target instance.")
-        adapter = LocationTargetNode(
-            self._get_def_node(def_name or self.target_def)
-        )
-        target = target_class(node=adapter, **kwargs)
-        self._target_node = adapter
-        return target
+            raise RuntimeError("A target has already been instantiated.")
 
-    def reset(self) -> None:
-        """Reset Webots and re-enable telemetry reception."""
-        if self.is_running:
-            self.state.disable()
-            if self._aircraft_node is not None:
-                self._aircraft_node.restartController()
-            self.simulationReset()
-            self.simulationResetPhysics()
-            self.do_step()
-            self.pause()
-            self.state.enable(self.timestep)
-            self._aircraft.reset_data()
+        self._target_node = LocationTargetNode(
+            self._get_def_node(def_name or self.target_def),
+            **kwargs,
+        )
+        return self._target_node
 
     def sync(self) -> None:
         """Step until the vehicle adapter receives its first telemetry packet."""
@@ -187,16 +156,39 @@ class WebotsBackend(Supervisor, BackendBase):
         keyboard.enable(self.timestep)
         return keyboard
 
-    def close(self) -> None:
-        """Pause the simulation; Webots owns controller process termination."""
+    def _cleanup(self) -> None:
+        """Disable communication and pause the simulation."""
+        if self.state is not None:
+            self.state.disable()
+
         if self.is_running:
             self.pause()
+
+    def reset(self) -> None:
+        """Reset Webots and re-enable telemetry reception."""
+        self._cleanup()
+
+        if self._aircraft_node is not None:
+            self._aircraft_node.restartController()
+
+        self.simulationReset()
+        self.simulationResetPhysics()
+        self.do_step()
+
+        self.state.enable(self.timestep)
+
+        if self._aircraft is not None:
+            self._aircraft.reset_data()
+
+    def close(self) -> None:
+        """Close the backend and stop simulation activity."""
+        self._cleanup()
 
     def __del__(self):
         """Stop simulation when is destroyed."""
         try:
-            self.reset()
+            self.close()
         except Exception as e:
-            print('ERROR: unable to reset the environment!')
+            print('ERROR: unable to destroy the environment!')
             traceback.print_tb(e.__traceback__)
             print(e)
