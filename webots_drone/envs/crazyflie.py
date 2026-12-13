@@ -6,11 +6,14 @@ Created on Wed Oct 30 14:40:27 2024
 @author: Angel Ayala <angel4ayala [at] gmail.com>
 """
 import numpy as np
-from gymnasium import logger
 from gymnasium import spaces
 
 from webots_drone.envs import MavicEnvContinuous
+from webots_drone.logger import get_logger
 from webots_drone.utils import constrained_action
+
+
+logger = get_logger(__name__)
 
 
 class CrazyflieEnvContinuous(MavicEnvContinuous):

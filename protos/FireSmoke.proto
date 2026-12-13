@@ -8,20 +8,20 @@ PROTO FireSmoke [
   field SFString   name             "FireSmoke"         # Is `Solid.name`.
   field SFVec3f    translation      0 0.5 0             # Is `Transform.translation`.
   field SFRotation rotation         0 0 0 0             # Is `Transform.rotation`.
-  field SFFloat    height       1                   # Is `Cylinder.height`.
-  field SFFloat    radius       0.2                 # Is `Cylinder.radius`.
+  field SFFloat    height           1                   # Is `Cylinder.height`.
+  field SFFloat    radius           0.2                 # Is `Cylinder.radius`.
   field SFString   controller       "fire_movement"     # Is `Robot.controller`.
-  field MFString   controllerArgs   ""                  # Is `Robot.controllerArgs`.
+  field MFString   controllerArgs   []                  # Is `Robot.controllerArgs`.
   field SFString   customData       ""                  # Is `Robot.customData`.
   field SFBool     synchronization  TRUE                # Is `Robot.synchronization`
 #  field SFBool     showSmoke    TRUE
 ]
 {
 %<
-let smokeHeight = 25;
-if (fields.height.value * 1.5 >= smokeHeight) { 
-  smokeHeight = fields.height.value * 1.5;
-}
+  let smokeHeight = 25;
+  if (fields.height.value * 1.5 >= smokeHeight) {
+    smokeHeight = fields.height.value * 1.5;
+  }
 >%
 Robot {
   name IS name
@@ -33,7 +33,7 @@ Robot {
   synchronization IS synchronization
   children [
     Display {
-      translation 0 0 %<= smokeHeight * 0.3333; >%
+      translation 0 0 %<= smokeHeight / 3 >%
       children [
         DEF SMOKE_SHAPE Shape {
           appearance PBRAppearance {
@@ -46,8 +46,8 @@ Robot {
           }
           geometry Cylinder {
             bottom FALSE
-            height %<= smokeHeight; >%
-            radius %<= fields.radius.value * 1.25; >%
+            height %<= smokeHeight >%
+            radius %<= fields.radius.value * 1.25 >%
             top FALSE
             subdivision 8
           }

@@ -164,6 +164,8 @@ class WebotsBackend(Supervisor, BackendBase):
 
             if self._aircraft_node is not None:
                 self._aircraft_node.restartController()
+            if self._target_node is not None:
+                self._target_node.restart_controller()
 
             self.simulationReset()
             self.simulationResetPhysics()

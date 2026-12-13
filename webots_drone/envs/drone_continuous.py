@@ -9,9 +9,10 @@ import copy
 import cv2
 import numpy as np
 import gymnasium as gym
-from gymnasium import spaces, logger
+from gymnasium import spaces
 from gymnasium.utils import seeding
 
+from webots_drone.logger import get_logger
 from webots_drone.reward import compute_vector_reward
 from webots_drone.reward import compute_visual_reward
 from webots_drone.utils import compute_distance
@@ -27,6 +28,9 @@ from .preprocessor import seconds2steps
 from .preprocessor import info2image
 from .preprocessor import info2state
 from .preprocessor import CoordinateFrame
+
+
+logger = get_logger(__name__)
 
 
 class MavicEnvContinuous(gym.Env):

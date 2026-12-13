@@ -12,6 +12,31 @@ from webots_drone.utils import compute_orientation
 from webots_drone.utils import compute_risk_distance
 
 
+def _load_node_class() -> Any:
+    """Import the Webots controller API using WEBOTS_HOME."""
+    import os
+    import sys
+
+    webots_home = os.environ.get("WEBOTS_HOME")
+    if webots_home:
+        controller_path = os.path.join(
+            webots_home, "lib", "controller", "python"
+        )
+        if controller_path not in sys.path:
+            sys.path.append(controller_path)
+    try:
+        from controller import Node
+    except ImportError as exc:
+        raise ImportError(
+            "Webots controller API could not be imported. Set WEBOTS_HOME "
+            "and run this code from a Webots controller environment."
+        ) from exc
+    return Node
+
+
+Node = _load_node_class()
+
+
 class LocationTargetNode:
     """Webots adapter combining target node and navigation operations."""
 
@@ -203,9 +228,13 @@ class LocationTargetNode:
             right,
         ]).round(3)
 
-    def restart_controller(self) -> None:
-        """Restart the target Webots controller."""
+    def restart_controller(self) -> bool:
+        """Restart the target controller if supported."""
+        if self._node.getType() != Node.ROBOT:
+            return False
+
         self._node.restartController()
+        return True
 
     def __repr__(self) -> str:
         return (
