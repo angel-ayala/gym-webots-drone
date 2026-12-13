@@ -75,7 +75,7 @@ def compute_visual_reward(observation):
 
 if __name__ == '__main__':
     import matplotlib.pyplot as plt
-    from webots_drone.target import VirtualTarget
+    from webots_drone.backends.webots import LocationTargetNode
 
 
     def calculate_reward_grid(position_range, target_obj, ref_distance, ref_orientation):
@@ -153,7 +153,7 @@ if __name__ == '__main__':
     target_dimension = [7., 3.5]
     flight_area = np.array([[-100, -100, 11],
                             [100, 100, 75]])
-    vtarget = VirtualTarget(dimension=target_dimension)
+    vtarget = LocationTargetNode(dimension=target_dimension)
     vtarget.set_position(flight_area, target_position)
     vehicle_dim = [0.15, 0.3]  # [height, radius]
 

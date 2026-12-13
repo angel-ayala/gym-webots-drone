@@ -1,9 +1,8 @@
 """Webots Crazyflie aircraft implementation."""
 
-from typing import Any
-
 import numpy as np
 
+from webots_drone.backends import ControlType
 from .aircraft_node import AircraftNode
 
 
@@ -16,7 +15,7 @@ class Crazyflie(AircraftNode):
         tuple(-value for value in CONTROL_RANGES),
         CONTROL_RANGES,
     )
-    CONTROL_TYPE = "velocity"
+    CONTROL_TYPE = ControlType.VELOCITY
 
     # Image configuration
     IMAGE_DIM = (324, 324, 4)
@@ -26,10 +25,10 @@ class Crazyflie(AircraftNode):
 
     # Default state representation
     STATE_KEYS = (
-        "orientation",
-        "angular_velocity",
-        "position",
-        "speed",
+        "imu",
+        "gyro",
+        "gps_pos",
+        "gps_vel",
     )
 
     def take_off(self, height: float = 1.0) -> None:

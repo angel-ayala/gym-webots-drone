@@ -242,5 +242,6 @@ class LocationTargetNode:
             f"y: {self.position[1]:.3f}, "
             f"z: {self.position[2]:.3f}], "
             f"dim=[h: {self.dimension[0]:.3f}, "
-            f"r: {self.dimension[1]:.3f}])"
+            f"r: {self.dimension[1]:.3f}], "
+            f"is_3d={self.is_3d})"
         )

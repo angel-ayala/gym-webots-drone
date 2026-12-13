@@ -21,9 +21,9 @@ from webots_drone.data import StoreStepData
 class EnvironmentType(Enum):
     """Registered Webots drone environment identifiers."""
 
-    MAVIC_CONTINUOUS = "webots_drone/MavicEnvContinuous-v0"
+    MAVIC_CONTINUOUS = "webots_drone/Mavic2DPointGoalEnv-v0"
     MAVIC_DISCRETE = "webots_drone/MavicEnvDiscrete-v0"
-    CRAZYFLIE_CONTINUOUS = "webots_drone/CrazyflieEnvContinuous-v0"
+    CRAZYFLIE_CONTINUOUS = "webots_drone/Crazyflie3DPointGoalEnv-v0"
     CRAZYFLIE_DISCRETE = "webots_drone/CrazyflieEnvDiscrete-v0"
 
 

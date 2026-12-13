@@ -1,9 +1,8 @@
 """Webots Mavic aircraft implementation."""
 
-from typing import Any, Dict, List
-
 import numpy as np
 
+from webots_drone.backends import ControlType
 from .aircraft_node import AircraftNode
 
 
@@ -21,7 +20,7 @@ class Mavic(AircraftNode):
         tuple(-value for value in CONTROL_RANGES),
         CONTROL_RANGES,
     )
-    CONTROL_TYPE = "attitude"
+    CONTROL_TYPE = ControlType.ATTITUDE
 
     # Image configuration
     IMAGE_DIM = (240, 400, 4)

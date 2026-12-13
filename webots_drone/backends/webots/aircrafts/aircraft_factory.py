@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Any, Dict, Type
+from typing import Any
 
 from .aircraft_node import AircraftNode
 from .mavic import Mavic

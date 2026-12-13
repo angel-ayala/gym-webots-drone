@@ -15,7 +15,7 @@ if "WEBOTS_HOME" in os.environ:
     __all__ = ['WebotsBackend']
 
 
-__version__ = "2.1.0"
+__version__ = "3.0.0"
 __author__ = 'Angel Ayala'
 
 
@@ -42,4 +42,15 @@ register(
 register(
     id='webots_drone/RealCrazyflieEnvContinuous-v0',
     entry_point='webots_drone.envs:RealCrazyflieEnvContinuous',
+)
+
+# new envs
+register(
+    id='webots_drone/Mavic2DPointGoalEnv-v0',
+    entry_point='webots_drone.envs:Mavic2DPointGoalEnv',
+)
+
+register(
+    id='webots_drone/Crazyflie3DPointGoalEnv-v0',
+    entry_point='webots_drone.envs:Crazyflie3DPointGoalEnv',
 )

@@ -71,7 +71,7 @@ def crop_from_center(img):
 class CoordinateFrame:
     """Convert positions between world and local coordinates."""
 
-    def __init__(self, xy_offset: Sequence[float]) -> None:
+    def __init__(self, xy_offset: Sequence[float] = [0., 0.]) -> None:
         self.xy_offset = np.asarray(xy_offset, dtype=float)
 
     def to_local(self, position: Sequence[float]) -> np.ndarray:

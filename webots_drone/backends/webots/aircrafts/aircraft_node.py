@@ -1,8 +1,8 @@
 """Adapter for Webots vehicle node, devices, and telemetry transport."""
-from abc import ABC, abstractmethod
 from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
+from webots_drone.backends import AircraftBase, ControlType
 from webots_drone.utils import (
     decode_image,
     emitter_send_json,
@@ -11,13 +11,13 @@ from webots_drone.utils import (
 )
 
 
-class AircraftNode(ABC):
+class AircraftNode(AircraftBase):
     """Abstract interface for backend-specific aircraft implementations."""
 
     # Control configuration
     CONTROL_RANGES = ()
     ACTION_LIMITS = ((), ())
-    CONTROL_TYPE = ""
+    CONTROL_TYPE = ControlType.UNDEFINED
 
     # Image configuration
     IMAGE_DIM = (240, 400, 4)
@@ -53,11 +53,6 @@ class AircraftNode(ABC):
         self._image_shape = self.IMAGE_DIM
         self._supervisor = supervisor
         self._data: Dict[str, Any] = {}
-
-    @abstractmethod
-    def take_off(self, height: float = 1.0) -> None:
-        """Execute the aircraft takeoff procedure."""
-        raise NotImplementedError
 
     @property
     def position(self) -> np.ndarray:
@@ -147,6 +142,6 @@ class AircraftNode(ABC):
         action = np.clip(action, *self.ACTION_LIMITS)
 
         self.send_command({
-            self.CONTROL_TYPE: action.tolist(),
+            self.CONTROL_TYPE.value: action.tolist(),
             "timestamp": self._supervisor.getTime(),
         })
