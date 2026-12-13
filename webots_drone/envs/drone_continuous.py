@@ -45,8 +45,8 @@ class MavicEnvContinuous(gym.Env):
                  target_dim=[7., 3.5],
                  is_pixels=True,
                  flight_limits: list[list[float]] = [
-                     [-50, -50, 11],  # lower limits
-                     [50, 50, 75]  # higher limits
+                     [-100, -100, 11],  # lower limits
+                     [100, 100, 75]  # higher limits
                  ]):
 
         self.init_sim()

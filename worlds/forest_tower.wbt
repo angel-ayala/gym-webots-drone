@@ -107,10 +107,10 @@ Solid {
     density 500
   }
 }
-DEF FireSmoke FireSmoke {
+DEF Target FireSmoke {
   translation 0 40 0.5
-  fireHeight 7
-  fireRadius 3.5
+  height 7
+  radius 3.5
 }
 DEF Drone Mavic2Pro {
   translation 0 0 11.437

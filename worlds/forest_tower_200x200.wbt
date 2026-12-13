@@ -251,8 +251,8 @@ RadioController {
   controller "<extern>"
   supervisor TRUE
 }
-DEF FireSmoke FireSmoke {
+DEF Target FireSmoke {
   translation 0 40 0.5
-  fireHeight 7
-  fireRadius 3.5
+  height 7
+  radius 3.5
 }

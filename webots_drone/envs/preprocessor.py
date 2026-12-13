@@ -37,7 +37,7 @@ def info2state(info):
 def info2image(info, output_size):
     rgb_obs = None
     if info is not None:
-        rgb_obs = info["image"].copy()[:, :, [2, 1, 0]]  # RGB copy
+        rgb_obs = info["camera"].copy()[:, :, [2, 1, 0]]  # RGB copy
         # crop square
         rgb_obs = crop_from_center(rgb_obs)
         # resize
