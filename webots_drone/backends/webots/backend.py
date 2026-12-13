@@ -156,33 +156,32 @@ class WebotsBackend(Supervisor, BackendBase):
         keyboard.enable(self.timestep)
         return keyboard
 
-    def _cleanup(self) -> None:
-        """Disable communication and pause the simulation."""
+    def reset(self) -> None:
+        """Reset Webots and re-enable telemetry reception."""
+        if self.is_running:
+            if self.state is not None:
+                self.state.disable()
+
+            if self._aircraft_node is not None:
+                self._aircraft_node.restartController()
+
+            self.simulationReset()
+            self.simulationResetPhysics()
+            self.do_step()
+            self.pause()
+
+            self.state.enable(self.timestep)
+
+            if self._aircraft is not None:
+                self._aircraft.reset_data()
+
+    def close(self) -> None:
+        """Close the backend and stop simulation activity."""
         if self.state is not None:
             self.state.disable()
 
         if self.is_running:
             self.pause()
-
-    def reset(self) -> None:
-        """Reset Webots and re-enable telemetry reception."""
-        self._cleanup()
-
-        if self._aircraft_node is not None:
-            self._aircraft_node.restartController()
-
-        self.simulationReset()
-        self.simulationResetPhysics()
-        self.do_step()
-
-        self.state.enable(self.timestep)
-
-        if self._aircraft is not None:
-            self._aircraft.reset_data()
-
-    def close(self) -> None:
-        """Close the backend and stop simulation activity."""
-        self._cleanup()
 
     def __del__(self):
         """Stop simulation when is destroyed."""

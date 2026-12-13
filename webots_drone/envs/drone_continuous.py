@@ -6,8 +6,8 @@ Created on Fri May 29 19:11:52 2020
 @author: Angel Ayala <angel4ayala [at] gmail.com>
 """
 import copy
+import cv2
 import numpy as np
-
 import gymnasium as gym
 from gymnasium import spaces, logger
 from gymnasium.utils import seeding
@@ -428,7 +428,7 @@ class MavicEnvContinuous(gym.Env):
         # restart simulation
         self.seed(seed)
         self.backend.reset()
-        self.backend.play()
+        self.backend.play_fast()
         self.backend.sync()
         self.set_target(position=target_pos, dimension=target_dim)
         self.lift_uav()
@@ -487,17 +487,26 @@ class MavicEnvContinuous(gym.Env):
             return self.last_info['camera']
 
         elif mode == 'human':
-            if self.viewer is None:
-                from gym.envs.classic_control import rendering
-                self.viewer = rendering.SimpleImageViewer()
+            if not hasattr(self, '_viewer_window'):
+                self._viewer_window = False
 
-            if 'camera' in self.last_info.keys():
-                self.viewer.imshow(self.last_info['camera'])
+            if 'camera' in self.last_info:
+                if not self._viewer_window:
+                    cv2.namedWindow(self.__class__.__name__, cv2.WINDOW_NORMAL)
+                    self._viewer_window = True
 
-            return self.viewer.isopen
+                cv2.imshow(self.__class__.__name__, self.last_info['camera'])
+                cv2.waitKey(1)
+
+            return self._viewer_window
+
 
     def close(self):
         """Close the environment and stop the simulation."""
-        if self.viewer is not None:
-            self.viewer.close()
-            self.viewer = None
+        if getattr(self, '_viewer_window', False):
+            cv2.destroyWindow(self.__class__.__name__)
+            cv2.waitKey(1)
+            self._viewer_window = False
+
+        if self.backend is not None:
+            self.backend.close()

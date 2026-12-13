@@ -229,7 +229,6 @@ class StoreStepData:
         row.append(info['timestamp'])
         row.extend(self.last_state)  # state
         # action
-        print('data_action', sample[1])
         if isinstance(sample[1], (list, tuple)) or (
                 isinstance(sample[1], np.ndarray) and len(sample[1].shape) > 0):
             action_str = ','.join(map(str, sample[1]))
@@ -250,7 +249,7 @@ class StoreStepData:
         for nid in range(self.n_sensors):
             row.append(info['dist_sensors'][nid])
 
-        row.extend(info['target_position_world'])
+        row.extend(info['target_position_local'])
         row.extend(info['target_dim'])
 
         if self.extra_info:

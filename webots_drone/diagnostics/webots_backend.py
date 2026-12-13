@@ -1,3 +1,4 @@
+"""Manual aircraft diagnostic using the Webots backend."""
 from typing import Callable
 import argparse
 from datetime import datetime
