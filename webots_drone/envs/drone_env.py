@@ -81,7 +81,10 @@ class DroneEnv(ABC, gym.Env):
         self._max_no_action_steps = seconds2steps(
             max_no_action_seconds, 1, self.backend.timestep)
 
-        self._frame_inter = self.get_reaction_intervals(frame_skip)
+        self._frame_inter = [
+            value if value != 0 else 1
+            for value in self.get_reaction_intervals(frame_skip)
+        ]
 
         # Environment runtime variables
         self.init_runtime_vars()
@@ -118,7 +121,7 @@ class DroneEnv(ABC, gym.Env):
     def get_reaction_intervals(self, frame_skip: int) -> Sequence:
         """Configure randomized action reaction intervals."""
 
-        return [frame_skip - 5., frame_skip + 5.]
+        return [frame_skip - 5, frame_skip + 5]
 
     def init_runtime_vars(self) -> None:
         """Initialize environment runtime variables."""

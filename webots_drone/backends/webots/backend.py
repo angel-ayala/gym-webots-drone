@@ -126,6 +126,7 @@ class WebotsBackend(Supervisor, BackendBase):
 
         self._aircraft = aircraft
         self._aircraft_node = webots_node
+        self._aircraft_type = aircraft_type
         return aircraft
 
     def instance_target(

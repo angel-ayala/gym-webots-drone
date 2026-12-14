@@ -1,4 +1,3 @@
-
 """Point-goal navigation task."""
 
 import copy

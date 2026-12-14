@@ -10,7 +10,6 @@ import numpy as np
 from webots_drone.utils import compute_angle_diff
 from webots_drone.utils import compute_distance
 from webots_drone.utils import check_target_distance
-from webots_drone.utils import check_same_position
 from webots_drone.utils import min_max_norm
 from webots_drone.utils import target_mask
 

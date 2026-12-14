@@ -1,5 +1,5 @@
 """Crazyflie navigation environment."""
-from typing import Tuple
+from typing import Sequence, Tuple
 
 from webots_drone.backends import AircraftBase, BackendBase
 from webots_drone.tasks import PointGoalNavigation3D
@@ -53,8 +53,9 @@ class Crazyflie3DPointGoalEnv(DroneEnv):
         self.logger.info("Connected to Webot's Crazyflie")
         return backend, aircraft
 
-    def set_reaction_intervals(self, frame_skip):
-        self._frame_inter = [frame_skip - 1, frame_skip + 1]
+    def get_reaction_intervals(self, frame_skip: int) -> Sequence:
+        """Configure randomized action reaction intervals."""
+        return [frame_skip - 1, frame_skip + 1]
 
     def create_task(self):
         """Create and return the point-goal navigation task."""

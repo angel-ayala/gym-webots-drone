@@ -124,6 +124,11 @@ def parse_args() -> argparse.Namespace:
         action='store_true',
         help='Display the simulation camera viewer.'
     )
+    parser.add_argument(
+        "--manual-control",
+        action="store_true",
+        help="Enable keyboard control instead of random actions.",
+    )
     return parser.parse_args()
 
 
@@ -170,6 +175,7 @@ class EnvironmentRunner:
         log_history: bool = True,
         log_dir: str = "./logs",
         render: bool = False,
+        manual_control: bool = False,
     ) -> None:
         if episodes <= 0:
             raise ValueError("episodes must be greater than zero")
@@ -185,6 +191,42 @@ class EnvironmentRunner:
         self.log_dir = Path(log_dir)
         self.logs_callback = None
         self.render_enabled = render
+        self.manual_control = manual_control
+
+    def get_manual_action(self) -> tuple[np.ndarray, bool, bool]:
+        return self.key_map(self.keyboard, self.env.unwrapped.aircraft.ACTION_LIMITS)
+
+    def print_transition(self, previous_info, info, reward, terminated, truncated):
+        """Print navigation state and reward information."""
+
+        task = self.env.unwrapped.task
+        target = task.vtarget
+
+        previous_position = previous_info["position_world"]
+        position = info["position_world"]
+        target_position = target.position
+
+        previous_distance = target.get_distance(previous_position)
+        distance = target.get_distance(position)
+        distance_delta = previous_distance - distance
+
+        heading = info["north_rad"]
+        target_heading = target.get_orientation(position)
+        elevation = target.get_elevation_angle(position)
+
+        print(
+            f"\r"
+            f"Pos: [{position[0]:+.3f}, {position[1]:+.3f}, "
+            f"{position[2]:+.3f}] | "
+            f"Heading: {heading:+.3f} | "
+            f"Target heading: {target_heading:+.3f} | "
+            f"Elevation: {elevation:+.3f} | "
+            f"Distance: {distance:.3f} "
+            f"(Δ {distance_delta:+.3f}) | "
+            f"Reward: {reward:+.4f} | "
+            f"Final: {info.get('final', 'no')}",
+            flush=True,
+        )
 
     def run_episode(self, episode: int) -> dict[str, Any]:
         """Run one episode and return its diagnostic summary."""
@@ -219,11 +261,27 @@ class EnvironmentRunner:
         start_time = time.perf_counter()
 
         while not (terminated or truncated):
-            action = self.env.action_space.sample()
+            if self.manual_control:
+                action, running, take_shot = self.get_manual_action()
+                if not running:
+                    break
+            else:
+                action = self.env.action_space.sample()
+
+            previous_info = info.copy()
 
             next_observation, reward, terminated, truncated, info = (
                 self.env.step(action)
             )
+
+            self.print_transition(
+                previous_info,
+                info,
+                reward,
+                terminated,
+                truncated,
+            )
+
             if self.render_enabled:
                 self.env.render()
 
@@ -263,6 +321,13 @@ class EnvironmentRunner:
     def run(self) -> list[dict[str, Any]]:
         """Instantiate the registered environment and execute all episodes."""
         self.env = gym.make(self.env_type.value, **self.env_kwargs)
+        if self.manual_control:
+            from .webots_backend import print_control_keys, KEYBOARD_MAPPINGS
+    
+            print_control_keys()
+            self.key_map = KEYBOARD_MAPPINGS[self.env.unwrapped.backend._aircraft_type]
+            self.keyboard = self.env.unwrapped.backend.get_kb_capturer()
+            self.keyboard.enable(self.env.unwrapped.backend.timestep)
         try:
             for episode in range(self.episodes):
                 result = self.run_episode(episode)
@@ -307,6 +372,7 @@ def main() -> None:
         log_history=args.log_history,
         log_dir=args.log_dir,
         render=args.render,
+        manual_control=args.manual_control
     )
     runner.run()
 
