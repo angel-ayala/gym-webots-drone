@@ -25,6 +25,7 @@ class Crazyflie3DPointGoalEnv(DroneEnv):
             [ 1.15,  1.15, 2.0]  # higher limits
         ],
         render_mode=None,
+        randomize_action_duration: bool = False,
     ):
         # Task configuration must exist before DroneEnv calls create_task().
         self._goal_threshold = goal_threshold
@@ -39,6 +40,7 @@ class Crazyflie3DPointGoalEnv(DroneEnv):
             init_altitude=init_altitude,
             is_pixels=is_pixels,
             render_mode=render_mode,
+            randomize_action_duration=randomize_action_duration,
         )
 
     def init_backend(self) -> Tuple[BackendBase, AircraftBase]:

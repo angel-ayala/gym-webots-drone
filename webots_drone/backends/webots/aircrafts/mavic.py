@@ -30,10 +30,10 @@ class Mavic(AircraftNode):
 
     # Default state representation
     STATE_KEYS = (
-        "orientation",
-        "angular_velocity",
-        "position",
-        "speed",
+        "imu",
+        "gyro",
+        "gps_pos",
+        "gps_vel",
     )
 
     def take_off(self, height: float = 1.0) -> None:

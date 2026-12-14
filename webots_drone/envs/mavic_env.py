@@ -23,6 +23,7 @@ class Mavic2DPointGoalEnv(DroneEnv):
                 [100., 100., 75.],
             ],
         render_mode=None,
+        randomize_action_duration: bool = False,
     ):
         # Task configuration must exist before DroneEnv calls create_task().
         self._goal_threshold = goal_threshold
@@ -37,6 +38,7 @@ class Mavic2DPointGoalEnv(DroneEnv):
             init_altitude=init_altitude,
             is_pixels=is_pixels,
             render_mode=render_mode,
+            randomize_action_duration=randomize_action_duration,
         )
 
     def create_task(self):

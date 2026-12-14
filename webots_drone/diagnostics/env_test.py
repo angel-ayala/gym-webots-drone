@@ -17,6 +17,19 @@ import numpy as np
 import webots_drone  # noqa: F401
 from webots_drone.data import StoreStepData
 
+from .controllers import (
+    RandomController,
+    ManualController,
+    PredefinedController,
+)
+
+
+CONTROLLERS = {
+    "random": RandomController,
+    "manual": ManualController,
+    "predefined": PredefinedController,
+}
+
 
 class EnvironmentType(Enum):
     """Registered Webots drone environment identifiers."""
@@ -125,9 +138,10 @@ def parse_args() -> argparse.Namespace:
         help='Display the simulation camera viewer.'
     )
     parser.add_argument(
-        "--manual-control",
-        action="store_true",
-        help="Enable keyboard control instead of random actions.",
+        "--controller",
+        choices=["random", "manual", "predefined"],
+        default="random",
+        help="Action controller to use.",
     )
     return parser.parse_args()
 
@@ -175,7 +189,7 @@ class EnvironmentRunner:
         log_history: bool = True,
         log_dir: str = "./logs",
         render: bool = False,
-        manual_control: bool = False,
+        controller_type: str = "random",
     ) -> None:
         if episodes <= 0:
             raise ValueError("episodes must be greater than zero")
@@ -191,20 +205,18 @@ class EnvironmentRunner:
         self.log_dir = Path(log_dir)
         self.logs_callback = None
         self.render_enabled = render
-        self.manual_control = manual_control
-
-    def get_manual_action(self) -> tuple[np.ndarray, bool, bool]:
-        return self.key_map(self.keyboard, self.env.unwrapped.aircraft.ACTION_LIMITS)
+        self.controller_type = controller_type
 
     def print_transition(self, previous_info, info, reward, terminated, truncated):
         """Print navigation state and reward information."""
 
-        task = self.env.unwrapped.task
-        target = task.vtarget
+        if hasattr(self.env.unwrapped, 'task'):
+            target = self.env.unwrapped.task.vtarget
+        else:
+            target = self.env.unwrapped.vtarget
 
         previous_position = previous_info["position_world"]
         position = info["position_world"]
-        target_position = target.position
 
         previous_distance = target.get_distance(previous_position)
         distance = target.get_distance(position)
@@ -235,6 +247,8 @@ class EnvironmentRunner:
         episode_seed = None if self.seed is None else self.seed + episode
         observation, info = self.env.reset(seed=episode_seed)
 
+        self.controller.reset()
+
         if self.log_history:
             if self.logs_callback is None:
                 folder_name = (
@@ -260,13 +274,8 @@ class EnvironmentRunner:
         truncated = False
         start_time = time.perf_counter()
 
-        while not (terminated or truncated):
-            if self.manual_control:
-                action, running, take_shot = self.get_manual_action()
-                if not running:
-                    break
-            else:
-                action = self.env.action_space.sample()
+        while not (terminated or truncated) and self.controller.should_continue:
+            action = self.controller.get_action(self.env)
 
             previous_info = info.copy()
 
@@ -275,11 +284,7 @@ class EnvironmentRunner:
             )
 
             self.print_transition(
-                previous_info,
-                info,
-                reward,
-                terminated,
-                truncated,
+                previous_info, info, reward, terminated, truncated,
             )
 
             if self.render_enabled:
@@ -304,8 +309,12 @@ class EnvironmentRunner:
         base_env = self.env.unwrapped
         final_distance = None
         position = info.get("position_world")
-        if position is not None and hasattr(base_env, "distance2goal"):
-            final_distance = float(base_env.distance2goal(position))
+        if hasattr(self.env.unwrapped, 'task'):
+            target = self.env.unwrapped.task.vtarget
+        else:
+            target = self.env.unwrapped.vtarget
+        if position is not None:
+            final_distance = float(target.get_distance(position))
 
         return {
             "episode": episode + 1,
@@ -321,13 +330,10 @@ class EnvironmentRunner:
     def run(self) -> list[dict[str, Any]]:
         """Instantiate the registered environment and execute all episodes."""
         self.env = gym.make(self.env_type.value, **self.env_kwargs)
-        if self.manual_control:
-            from .webots_backend import print_control_keys, KEYBOARD_MAPPINGS
+
+        controller_class = CONTROLLERS[self.controller_type]
+        self.controller = controller_class(self.env)
     
-            print_control_keys()
-            self.key_map = KEYBOARD_MAPPINGS[self.env.unwrapped.backend._aircraft_type]
-            self.keyboard = self.env.unwrapped.backend.get_kb_capturer()
-            self.keyboard.enable(self.env.unwrapped.backend.timestep)
         try:
             for episode in range(self.episodes):
                 result = self.run_episode(episode)
@@ -372,7 +378,7 @@ def main() -> None:
         log_history=args.log_history,
         log_dir=args.log_dir,
         render=args.render,
-        manual_control=args.manual_control
+        controller_type=args.controller
     )
     runner.run()
 

@@ -51,7 +51,8 @@ class MavicEnvContinuous(gym.Env):
                  flight_limits: list[list[float]] = [
                      [-100, -100, 11],  # lower limits
                      [100, 100, 75]  # higher limits
-                 ]):
+                 ],
+                randomize_action_duration: bool = False):
 
         self.init_sim()
         # Action space, the angles and altitud
@@ -78,6 +79,8 @@ class MavicEnvContinuous(gym.Env):
                                                 dtype=self.obs_type)
         # runtime vars
         self.init_runtime_vars()
+        self.frame_skip = frame_skip
+        self.randomize_action_duration = randomize_action_duration
         self._max_episode_steps = seconds2steps(time_limit_seconds, 1,
                                                 self.backend.timestep)
         self._max_no_action_steps = seconds2steps(max_no_action_seconds, 1,
@@ -446,9 +449,15 @@ class MavicEnvContinuous(gym.Env):
         reward = 0
         truncated = False
         # reaction time
-        step_length = self.np_random.integers(low=self._frame_inter[0],
-                                              high=self._frame_inter[1],
-                                              endpoint=True)
+        if self.randomize_action_duration:
+            step_length = self.np_random.integers(
+                low=self._frame_inter[0],
+                high=self._frame_inter[1],
+                endpoint=True,
+            )
+        else:
+            step_length = self.frame_skip
+
         for i in range(step_length):
             observation, info = self.perform_action(action)
             if self._end:

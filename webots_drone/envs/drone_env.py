@@ -32,6 +32,7 @@ class DroneEnv(ABC, gym.Env):
         init_altitude: float = 25.,
         is_pixels: bool = True,
         render_mode: str | None = None,
+        randomize_action_duration: bool = False,
     ):
         super().__init__()
 
@@ -74,6 +75,7 @@ class DroneEnv(ABC, gym.Env):
         # Environment configuration
         self.init_altitude = init_altitude
         self.render_mode = render_mode
+        self.randomize_action_duration = randomize_action_duration
 
         self._max_episode_steps = seconds2steps(
             time_limit_seconds, 1, self.backend.timestep)
@@ -81,6 +83,7 @@ class DroneEnv(ABC, gym.Env):
         self._max_no_action_steps = seconds2steps(
             max_no_action_seconds, 1, self.backend.timestep)
 
+        self.frame_skip = frame_skip
         self._frame_inter = [
             value if value != 0 else 1
             for value in self.get_reaction_intervals(frame_skip)
@@ -216,11 +219,14 @@ class DroneEnv(ABC, gym.Env):
         terminated = False
         truncated = False
 
-        step_length = self.np_random.integers(
-            low=self._frame_inter[0],
-            high=self._frame_inter[1],
-            endpoint=True,
-        )
+        if self.randomize_action_duration:
+            step_length = self.np_random.integers(
+                low=self._frame_inter[0],
+                high=self._frame_inter[1],
+                endpoint=True,
+            )
+        else:
+            step_length = self.frame_skip
 
         for i in range(step_length):
             observation, info = self.perform_action(action)
